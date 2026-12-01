@@ -724,8 +724,9 @@ function addChat(who,text){
  L.appendChild(d);while(L.childNodes.length>40)L.removeChild(L.firstChild);L.scrollTop=L.scrollHeight;
 }
 function openChat(){if(!MP.on)return;for(const k in keys)keys[k]=false;$('chatIn').focus();}
+const MP_SERVER=location.hostname==='localhost'||location.hostname==='127.0.0.1'?'':'https://SEU-SERVIDOR.onrender.com';
 function makeDb(){
- const post=(p,body)=>fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>{if(!r.ok)throw new Error('http '+r.status);});
+ const post=(p,body)=>fetch(MP_SERVER+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>{if(!r.ok)throw new Error('http '+r.status);});
  return{
   doc(path){
    const send=(op,data)=>post('/write',{op,path,token:MP.token,data});
@@ -733,7 +734,7 @@ function makeDb(){
   },
   collection(){
    return{onSnapshot(next){
-    const es=new EventSource('/events');
+    const es=new EventSource(MP_SERVER+'/events');
     es.onmessage=e=>{let rows=[];try{rows=JSON.parse(e.data);}catch(x){}next({docs:rows.map(r=>({id:r.id,data:()=>r.data}))});};
     return()=>es.close();
    }};
@@ -746,7 +747,7 @@ async function mpConnect(){
   let id=localStorage.getItem('farmAdventure.uid'),tk=localStorage.getItem('farmAdventure.token');
   if(!id||!tk){id=rand(4).slice(0,24);tk=rand(8).slice(0,40);localStorage.setItem('farmAdventure.uid',id);localStorage.setItem('farmAdventure.token',tk);}
   MP.uid=id;MP.token=tk;MP.db=makeDb();
-  const res=await fetch('/ping');
+  const res=await fetch(MP_SERVER+'/ping',{signal:AbortSignal.timeout(90000)});
   return res.ok;
  }catch(e){return false;}
 }
@@ -827,10 +828,10 @@ function rankH(){
 async function startMP(){
  const nm=($('pName').value||'').trim().slice(0,14)||'Fazendeiro';
  try{localStorage.setItem('farmAdventure.name',nm);}catch(e){}
- $('mMp').disabled=true;
+ $('mMp').disabled=true;$('mMp').textContent='CONECTANDO...';
  const ok=await mpConnect();
- $('mMp').disabled=false;
- if(!ok){$('err').style.display='block';$('err').textContent='Multijogador indisponível agora. Abra a página logada no Claude para entrar na ilha.';return;}
+ $('mMp').disabled=false;$('mMp').textContent='MULTIJOGADOR';
+ if(!ok){$('err').style.display='block';$('err').textContent='Servidor do multijogador indisponível no momento. Tente de novo em alguns instantes.';return;}
  MP.name=nm;MP.on=true;MP.last='';MP.dirty=true;MP.lastMsg='';MP.lastMts=0;
  if(!S)S=load()||newGame();
  mpSubscribe();
